@@ -1,0 +1,97 @@
+/* Dankerode App – Snap-Map-Stil, dunkle Karte als Hauptansicht */
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b0f14; color: #fff; overflow: hidden; }
+#map { position: fixed; inset: 0; background: #10151c; z-index: 0; }
+.leaflet-container { background: #10151c; font: inherit; }
+.leaflet-control-attribution { background: rgba(0,0,0,.55) !important; color: #9fb3c8 !important; font-size: 10px; }
+.leaflet-control-attribution a { color: #cfe3f5 !important; }
+
+#banner { position: fixed; top: 0; left: 0; right: 0; z-index: 1200; text-align: center; font-size: 12px; padding: 5px 8px; background: rgba(10,14,20,.82); color: #b7f0c9; letter-spacing: .02em; }
+
+#topbar { position: fixed; top: 26px; left: 0; right: 0; z-index: 1100; display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; pointer-events: none; }
+#topbar > * { pointer-events: auto; }
+#regionTitle { font-size: clamp(26px, 7vw, 40px); font-weight: 800; text-shadow: 0 2px 14px rgba(0,0,0,.85); letter-spacing: -.01em; }
+.round-btn { width: 48px; height: 48px; border-radius: 50%; border: none; font-size: 22px; display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.5); position: relative; }
+.avatar-btn { background: #ffd23f; }
+.avatar-btn .dot { position: absolute; right: 1px; top: 1px; width: 13px; height: 13px; border-radius: 50%; background: #ff3b30; border: 2px solid #0b0f14; }
+.profile-btn { background: #1c2531; color: #fff; box-shadow: 0 0 0 3px #2f9bff, 0 4px 16px rgba(0,0,0,.5); }
+.round-btn.dark { background: rgba(12,16,22,.92); color: #fff; width: 46px; height: 46px; font-size: 20px; }
+.round-btn.dark.off { opacity: .45; filter: grayscale(1); }
+
+#demoBadge { position: fixed; top: 118px; left: 50%; transform: translateX(-50%); z-index: 1100; background: rgba(255,210,63,.95); color: #231a00; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; white-space: nowrap; max-width: 94vw; overflow: hidden; text-overflow: ellipsis; }
+
+#chips { position: fixed; top: 96px; left: 0; right: 0; z-index: 1050; display: flex; gap: 8px; justify-content: center; padding: 0 10px; flex-wrap: wrap; }
+#demoBadge:not([hidden]) ~ #chips { top: 150px; }
+.chip { border: none; cursor: pointer; background: rgba(18,24,33,.92); color: #fff; font-size: 15px; font-weight: 600; padding: 9px 16px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.chip.active { background: #fff; color: #0b0f14; }
+
+#searchWrap { position: fixed; top: 146px; left: 50%; transform: translateX(-50%); z-index: 1050; width: min(430px, 92vw); }
+#demoBadge:not([hidden]) ~ #searchWrap { top: 200px; }
+#searchInput { width: 100%; border: none; outline: none; border-radius: 999px; padding: 13px 18px; font-size: 15px; background: rgba(255,255,255,.96); color: #111; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+#searchResults { list-style: none; margin-top: 6px; background: rgba(16,21,29,.97); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+#searchResults li { padding: 12px 16px; cursor: pointer; font-size: 15px; border-bottom: 1px solid rgba(255,255,255,.07); }
+#searchResults li:last-child { border-bottom: none; }
+#searchResults li:active { background: rgba(255,255,255,.1); }
+
+#sideButtons { position: fixed; right: 12px; top: 240px; z-index: 1050; display: flex; flex-direction: column; gap: 10px; }
+#ghostStatus { position: fixed; right: 66px; top: 248px; z-index: 1050; background: rgba(16,21,29,.95); padding: 8px 12px; border-radius: 999px; font-size: 13px; max-width: 70vw; }
+
+#discoveredPill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 168px; z-index: 1050; background: #7b3ff2; color: #fff; font-weight: 700; font-size: 14px; padding: 8px 16px; border-radius: 999px; box-shadow: 0 6px 18px rgba(123,63,242,.55); }
+
+#avatarRow { position: fixed; left: 0; right: 0; bottom: 86px; z-index: 1050; display: flex; gap: 14px; overflow-x: auto; padding: 8px 16px; scrollbar-width: none; }
+#avatarRow::-webkit-scrollbar { display: none; }
+.row-avatar { flex: 0 0 auto; text-align: center; cursor: pointer; background: none; border: none; color: #fff; }
+.row-avatar .face { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: #22304a; box-shadow: 0 0 0 3px var(--ring, #2f9bff), 0 6px 16px rgba(0,0,0,.5); }
+.row-avatar .name { display: block; margin-top: 5px; font-size: 12px; font-weight: 600; text-shadow: 0 1px 6px #000; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Avatar-Figur-Pins */
+.pin-figure { text-align: center; animation: bob 2.6s ease-in-out infinite; cursor: pointer; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.pin-head { width: 52px; height: 52px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: #22304a; box-shadow: 0 0 0 3px var(--ring, #2f9bff), 0 8px 18px rgba(0,0,0,.6); position: relative; z-index: 2; }
+.pin-body { width: 34px; height: 26px; margin: -8px auto 0; border-radius: 16px 16px 10px 10px; background: var(--body, #2f9bff); box-shadow: 0 6px 12px rgba(0,0,0,.5); position: relative; z-index: 1; }
+.pin-label { display: inline-block; margin-top: 4px; background: rgba(5,8,12,.92); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.pin-label small { display: block; font-weight: 500; color: #b9c9da; font-size: 10px; }
+.group-pin .pin-head { width: 40px; height: 40px; font-size: 23px; display: inline-grid; margin: 0 -9px; }
+
+/* Heat-Glow + Funken */
+.heat-glow { border-radius: 50%; pointer-events: none; animation: pulse 3.2s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { transform: scale(1); opacity: .75; } 50% { transform: scale(1.18); opacity: 1; } }
+.spark { font-size: 15px; pointer-events: none; animation: sparkle 1.8s ease-in-out infinite; text-shadow: 0 0 8px #ffd23f; }
+@keyframes sparkle { 0%,100% { opacity: .25; transform: translateY(0) scale(.8); } 50% { opacity: 1; transform: translateY(-7px) scale(1.15); } }
+.own-dot { width: 20px; height: 20px; border-radius: 50%; background: #2f9bff; border: 3px solid #fff; box-shadow: 0 0 0 10px rgba(47,155,255,.35), 0 4px 12px rgba(0,0,0,.5); }
+
+/* Bottom-Sheet */
+#sheet { position: fixed; left: 0; right: 0; bottom: 76px; z-index: 1150; background: rgba(16,21,29,.98); border-radius: 22px 22px 0 0; padding: 20px 20px 24px; box-shadow: 0 -12px 36px rgba(0,0,0,.6); max-height: 62vh; overflow-y: auto; }
+#sheetClose { position: absolute; right: 14px; top: 12px; width: 34px; height: 34px; border-radius: 50%; border: none; background: rgba(255,255,255,.12); color: #fff; font-size: 15px; cursor: pointer; }
+#sheetContent h2 { font-size: 21px; margin-bottom: 4px; padding-right: 40px; }
+#sheetContent .meta { color: #9fb3c8; font-size: 13px; margin-bottom: 10px; }
+#sheetContent p { font-size: 15px; line-height: 1.45; color: #e6eef7; }
+.sheet-action { display: inline-block; margin-top: 14px; background: #ffd23f; color: #231a00; border: none; font-weight: 800; font-size: 15px; padding: 12px 20px; border-radius: 999px; cursor: pointer; }
+.friend-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: none; border: none; color: #fff; padding: 11px 2px; border-bottom: 1px solid rgba(255,255,255,.08); cursor: pointer; }
+.friend-row .face { width: 50px; height: 50px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 27px; background: #22304a; box-shadow: 0 0 0 3px var(--ring, #2f9bff); }
+.friend-row .who { flex: 1; }
+.friend-row .who b { display: block; font-size: 16px; }
+.friend-row .who small { color: #9fb3c8; font-size: 13px; }
+#cameraPreview { max-width: 100%; border-radius: 16px; margin-top: 12px; display: none; }
+
+/* Auth-Dialog */
+#authDialog { position: fixed; inset: 0; z-index: 1300; background: rgba(4,7,11,.72); display: grid; place-items: center; padding: 16px; }
+#authDialog[hidden] { display: none; }
+#authForm { width: min(420px, 100%); background: #0e2a1c; border: 1px solid rgba(183,240,201,.25); border-radius: 24px; padding: 26px 22px; box-shadow: 0 24px 60px rgba(0,0,0,.65); }
+#authForm h2 { font-size: 25px; margin-bottom: 4px; }
+.auth-sub { color: #b7f0c9; font-size: 14px; margin-bottom: 18px; }
+#authForm label { display: block; font-size: 13px; font-weight: 600; color: #d9f5e3; margin-bottom: 13px; }
+#authForm input { width: 100%; margin-top: 6px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.96); color: #111; border-radius: 13px; padding: 13px 14px; font-size: 16px; outline: none; }
+.auth-error { background: rgba(255,59,48,.16); border: 1px solid rgba(255,59,48,.55); color: #ffd7d4; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; word-break: break-word; }
+.auth-info { background: rgba(47,155,255,.16); border: 1px solid rgba(47,155,255,.5); color: #d4eaff; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+#authSubmit { width: 100%; border: none; cursor: pointer; background: #35d07f; color: #06240f; font-size: 17px; font-weight: 800; padding: 15px; border-radius: 999px; }
+#authSubmit:disabled { opacity: .55; }
+#authToggle, #authClose { width: 100%; border: none; background: none; color: #b7f0c9; font-size: 15px; font-weight: 600; padding: 12px 0 0; cursor: pointer; }
+#authClose { color: #9fb3c8; }
+
+/* Bottom-Navigation */
+#bottomNav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200; height: 76px; padding-bottom: env(safe-area-inset-bottom); background: rgba(8,11,16,.97); display: flex; align-items: center; justify-content: space-around; border-top: 1px solid rgba(255,255,255,.08); }
+.nav-btn { background: none; border: none; color: #9fb3c8; font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; min-width: 58px; }
+.nav-btn span { font-size: 24px; line-height: 1; }
+.nav-btn.active { color: #fff; }
+.nav-btn.camera span { width: 56px; height: 56px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; font-size: 25px; background: #16202e; margin-top: -22px; box-shadow: 0 8px 20px rgba(0,0,0,.55); }

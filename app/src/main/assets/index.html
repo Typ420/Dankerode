@@ -1,3 +1,85 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#234e3e"><title>HeimatNetz</title>  <script type="module" crossorigin src="./assets/index-bkQZiZN9.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B78xB5F1.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="./map.css">
-</head><body><div id="root"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script defer src="./map.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dankerode App</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="banner">Dankerode App – Neustart, Build 10</div>
+<div id="map" aria-label="Karte Landkreis Harz"></div>
+
+<header id="topbar">
+  <button id="avatarBtn" class="round-btn avatar-btn" title="Mein Profil">🧑<span class="dot"></span></button>
+  <h1 id="regionTitle">Landkreis Harz</h1>
+  <button id="profileBtn" class="round-btn profile-btn" title="Anmelden">👤</button>
+</header>
+
+<div id="demoBadge" hidden>Demo-Modus – Beispiel-Daten, Backend noch nicht verbunden</div>
+
+<nav id="chips" aria-label="Kartenansicht">
+  <button class="chip active" data-view="memorys">🖼️ Memorys</button>
+  <button class="chip" data-view="visited">🏆 Meistbesucht</button>
+  <button class="chip" data-view="footprints">👣 Fußspuren</button>
+</nav>
+
+<div id="searchWrap">
+  <input id="searchInput" type="search" placeholder="📍 Dankerode entdecken – Ort oder Pin suchen" autocomplete="off">
+  <ul id="searchResults" hidden></ul>
+</div>
+
+<div id="sideButtons">
+  <button id="ghostBtn" class="round-btn dark" title="Ghost-Modus">👻</button>
+  <button id="layersBtn" class="round-btn dark" title="Kartenstil / Effekte">🗂️</button>
+  <button id="locateBtn" class="round-btn dark" title="Mein Standort">◎</button>
+  <button id="compassBtn" class="round-btn dark" title="Norden / Dankerode">🧭</button>
+  <button id="zoomInBtn" class="round-btn dark" title="Vergrößern">+</button>
+  <button id="zoomOutBtn" class="round-btn dark" title="Verkleinern">−</button>
+</div>
+<div id="ghostStatus" hidden>👻 Ghost-Modus an – dein Standort wird nicht geteilt</div>
+
+<div id="discoveredPill">👣 <span id="discoveredValue">2,5</span> % entdeckt</div>
+
+<div id="avatarRow" aria-label="Freunde und Orte"></div>
+
+<section id="sheet" hidden>
+  <button id="sheetClose" aria-label="Schließen">✕</button>
+  <div id="sheetContent"></div>
+</section>
+
+<div id="authDialog" hidden>
+  <form id="authForm">
+    <h2>Werde Teil deiner Heimat.</h2>
+    <p class="auth-sub">Deine Nachbarschaft. Deine Menschen. Deine Dankerode App.</p>
+    <label>Anzeigename
+      <input id="authName" type="text" autocomplete="name" placeholder="z. B. Basti">
+    </label>
+    <label>E-Mail-Adresse
+      <input id="authEmail" type="email" autocomplete="email" required placeholder="name@beispiel.de">
+    </label>
+    <label>Passwort (mind. 12 Zeichen, groß/klein, Zahl + Sonderzeichen)
+      <input id="authPassword" type="password" autocomplete="current-password" required placeholder="Passwort">
+    </label>
+    <p id="authError" class="auth-error" hidden></p>
+    <p id="authInfo" class="auth-info" hidden></p>
+    <button type="submit" id="authSubmit">Konto erstellen</button>
+    <button type="button" id="authToggle">Schon ein Konto? Anmelden</button>
+    <button type="button" id="authClose">Später</button>
+  </form>
+</div>
+
+<nav id="bottomNav" aria-label="Hauptnavigation">
+  <button class="nav-btn active" data-nav="map"><span>📍</span>Karte</button>
+  <button class="nav-btn" data-nav="chat"><span>💬</span>Chat</button>
+  <button class="nav-btn camera" data-nav="camera"><span>📷</span></button>
+  <button class="nav-btn" data-nav="friends"><span>👥</span>Freunde</button>
+  <button class="nav-btn" data-nav="events"><span>🎉</span>Events</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
