@@ -1,35 +1,61 @@
-/* Dankerode Karten-Design (Build 6)
-   Vollbild-Karte wie Snap Map / Google Maps, als Injektion ueber der App.
-   Daten kommen per REST aus dem vorhandenen Supabase-Backend; die
-   Zugangsdaten (URL + Publishable Key) werden aus dem App-Bundle gelesen,
-   damit sie hier nicht doppelt stehen. */
+/* Dankerode Snap-Map-Design (Build 7)
+   Dunkle Vollbild-Karte im Stil der Snap Map: Avatar-Pins mit
+   Namensschild, Heat-Glow, dunkle Pillen-Chips und Bottom-Navigation.
+   Kein Forum-Gefuehl, die Karte ist die Hauptansicht.
+   Daten kommen per REST aus dem vorhandenen Supabase-Backend; URL und
+   Publishable Key werden aus dem App-Bundle gelesen. */
 (function () {
   'use strict';
 
-  // Dankerode (Harzgerode, Harz) – per OpenStreetMap/Wikipedia verifiziert:
-  // 51°35'29"N 11°8'18"E
+  // Dankerode (Harzgerode, Harz): 51°35'29"N 11°8'18"E
   var CENTER = [51.5914, 11.1383];
-  var START_ZOOM = 14;
+  var START_ZOOM = 10;
 
   var CATEGORIES = {
-    event:   { label: 'Event',        icon: '🎉' },
-    post:    { label: 'Beitrag',      icon: '📌' },
-    friend:  { label: 'Freund',       icon: '👤' },
-    example: { label: 'Beispiel',     icon: '⭐' }
+    event:   { label: 'Event',    icon: '🎉', color: '#22c55e' },
+    post:    { label: 'Beitrag',  icon: '📌', color: '#2dd4bf' },
+    friend:  { label: 'Freund',   icon: '🧑', color: '#facc15' },
+    example: { label: 'Beispiel', icon: '⭐', color: '#a78bfa' },
+    group:   { label: 'Gruppe',   icon: '👥', color: '#fb923c' },
+    place:   { label: 'Ort',      icon: '📍', color: '#38bdf8' }
   };
+
+  // Orte im Harz mit Heat-Glow (wie die leuchtenden Flecken der Snap Map)
+  var HEAT_SPOTS = [
+    { name: 'Halberstadt',  lat: 51.8953, lng: 11.0462, heat: 0.75 },
+    { name: 'Quedlinburg',  lat: 51.7892, lng: 11.1470, heat: 0.85 },
+    { name: 'Wernigerode',  lat: 51.8323, lng: 10.7852, heat: 0.9 },
+    { name: 'Harzgerode',   lat: 51.6506, lng: 11.1419, heat: 0.55 },
+    { name: 'Dankerode',    lat: 51.5914, lng: 11.1383, heat: 1.0 },
+    { name: 'Nordhausen',   lat: 51.5042, lng: 10.7906, heat: 0.7 },
+    { name: 'Goslar',       lat: 51.9059, lng: 10.4291, heat: 0.8 },
+    { name: 'Braunschweig', lat: 52.2689, lng: 10.5268, heat: 1.0 },
+    { name: 'Magdeburg',    lat: 52.1205, lng: 11.6276, heat: 0.95 }
+  ];
 
   var map = null;
   var layerGroup = null;
+  var heatGroup = null;
+  var tileLayer = null;
+  var darkTiles = true;
+  var heatOn = true;
   var meMarker = null;
   var allPins = [];
-  var activeFilter = 'all';
+  var activeView = 'memorys';
   var dataLoaded = false;
+  var visited = {};
+  var discoveredBase = 2.5; // Beispielwert wie im Screenshot
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
+  }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   /* ---------- UI aufbauen ---------- */
@@ -44,45 +70,117 @@
   var mapDiv = el('div');
   mapDiv.id = 'dk-map';
 
-  var top = el('div', 'dk-map-top');
-  var search = el('div', 'dk-map-search');
-  search.appendChild(document.createTextNode('📍 Dankerode entdecken'));
-  search.appendChild(el('small', '', 'Events, Beiträge und Menschen in deiner Nähe'));
-  var closeBtn = el('button', 'dk-map-close', '✕');
-  closeBtn.type = 'button';
-  closeBtn.setAttribute('aria-label', 'Karte schließen');
-  top.appendChild(search);
-  top.appendChild(closeBtn);
+  // Kopfzeile: Avatar links, grosser Titel, Profil-Kreis rechts
+  var header = el('div', 'dk-head');
+  var headAvatar = el('button', 'dk-head-avatar', '🧑');
+  headAvatar.type = 'button';
+  headAvatar.setAttribute('aria-label', 'Mein Profil');
+  headAvatar.appendChild(el('span', 'dk-dot'));
+  var title = el('div', 'dk-title', 'Landkreis Harz');
+  var profileBtn = el('button', 'dk-profile', '✨');
+  profileBtn.type = 'button';
+  profileBtn.setAttribute('aria-label', 'Profil öffnen');
+  header.appendChild(headAvatar);
+  header.appendChild(title);
+  header.appendChild(profileBtn);
 
-  var chips = el('div', 'dk-map-chips');
-  [['all', 'Alles'], ['event', '🎉 Events'], ['post', '📌 Beiträge'], ['friend', '👤 Freunde']]
+  // Pillen-Chips wie Memorys / Meistbesucht / Fußspuren
+  var chips = el('div', 'dk-chips');
+  [['memorys', '🖼️ Memorys'], ['visited', '🏆 Meistbesucht'], ['trails', '👣 Fußspuren']]
     .forEach(function (pair) {
-      var c = el('button', 'dk-chip' + (pair[0] === 'all' ? ' dk-active' : ''), pair[1]);
+      var c = el('button', 'dk-chip' + (pair[0] === activeView ? ' dk-active' : ''), pair[1]);
       c.type = 'button';
-      c.dataset.filter = pair[0];
+      c.dataset.view = pair[0];
       c.addEventListener('click', function () {
-        activeFilter = pair[0];
+        activeView = pair[0];
         chips.querySelectorAll('.dk-chip').forEach(function (x) {
           x.classList.toggle('dk-active', x === c);
         });
-        renderPins();
+        applyView();
       });
       chips.appendChild(c);
     });
 
-  var locateBtn = el('button', 'dk-map-locate', '◎');
-  locateBtn.type = 'button';
-  locateBtn.title = 'Mein Standort';
-  locateBtn.setAttribute('aria-label', 'Mein Standort');
+  // Rechte runde schwarze Buttons
+  var side = el('div', 'dk-side');
+  function sideBtn(icon, label, fn) {
+    var b = el('button', 'dk-side-btn', icon);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', fn);
+    side.appendChild(b);
+    return b;
+  }
+  sideBtn('⚙️', 'Einstellungen', function () {
+    showSheet({
+      kind: 'place', title: 'Karten-Einstellungen', categoryLabel: 'Einstellungen',
+      meta: 'Snap-Map-Design · Build 7',
+      text: 'Ebenen-Button schaltet zwischen dunkler Karte und OpenStreetMap um und blendet den Heat-Glow ein oder aus. Standort zeigt deinen blauen Punkt.'
+    });
+  });
+  sideBtn('🗂️', 'Ebenen', function () {
+    heatOn = !heatOn;
+    darkTiles = !darkTiles;
+    setTiles();
+    renderHeat();
+    setStatus(heatOn ? 'Dunkle Karte mit Heat-Glow.' : 'Helle OpenStreetMap-Karte ohne Heat-Glow.');
+  });
+  var locateBtn = sideBtn('◎', 'Mein Standort', locate);
+  locateBtn.classList.add('dk-side-accent');
+  sideBtn('➤', 'Teilen', function () {
+    var data = { title: 'Dankerode App', text: 'Entdecke den Landkreis Harz auf der Karte.', url: location.href };
+    if (navigator.share) {
+      navigator.share(data).catch(function () { /* abgebrochen */ });
+    } else {
+      setStatus('Teilen wird auf diesem Gerät nicht unterstützt.');
+    }
+  });
 
-  var status = el('div', 'dk-map-status', 'Karte wird geladen …');
+  var status = el('div', 'dk-status', 'Karte wird geladen …');
 
+  // Lila Entdeckt-Pille
+  var discovered = el('button', 'dk-discovered', '👣 2,5 % entdeckt');
+  discovered.type = 'button';
+  discovered.addEventListener('click', function () {
+    setStatus('Tippe Pins an, um mehr vom Harz zu entdecken.');
+  });
+
+  // Avatar-Reihe unten
+  var avatarRow = el('div', 'dk-avatar-row');
+
+  // Dunkle Bottom-Navigation
+  var nav = el('nav', 'dk-nav');
+  nav.setAttribute('aria-label', 'Hauptnavigation');
+  function navBtn(icon, label, active, badge, fn) {
+    var b = el('button', 'dk-nav-btn' + (active ? ' dk-active' : ''));
+    b.type = 'button';
+    b.setAttribute('aria-label', label);
+    b.appendChild(el('span', 'dk-nav-icon', icon));
+    if (badge) b.appendChild(el('span', 'dk-badge', badge));
+    b.addEventListener('click', fn);
+    nav.appendChild(b);
+    return b;
+  }
+  navBtn('📍', 'Standort', true, '', function () { locate(); });
+  navBtn('💬', 'Chat', false, '9', closeMap);
+  navBtn('📷', 'Kamera', false, '', function () {
+    showSheet({
+      kind: 'place', title: 'Kamera', categoryLabel: 'Platzhalter',
+      meta: 'Kommt in einem späteren Build',
+      text: 'Hier kannst du bald Fotos direkt für die Karte aufnehmen und als Memory an einem Ort ablegen.'
+    });
+  });
+  navBtn('👥', 'Freunde', false, '•', closeMap);
+  navBtn('▶️', 'Play', false, '•', closeMap);
+
+  // Bottom-Sheet im dunklen Look
   var sheet = el('div', 'dk-sheet');
   sheet.appendChild(el('div', 'dk-sheet-handle'));
   var sheetCat = el('span', 'dk-sheet-cat', '');
   var sheetTitle = el('h2', '', '');
-  var sheetMeta = el('p', '', '');
-  var sheetText = el('p', '', '');
+  var sheetMeta = el('p', 'dk-sheet-meta', '');
+  var sheetText = el('p', 'dk-sheet-text', '');
   var sheetOpen = el('button', 'dk-sheet-open', 'In der App öffnen');
   sheetOpen.type = 'button';
   sheet.appendChild(sheetCat);
@@ -90,17 +188,31 @@
   sheet.appendChild(sheetMeta);
   sheet.appendChild(sheetText);
   sheet.appendChild(sheetOpen);
+  sheetOpen.addEventListener('click', closeMap);
 
   overlay.appendChild(mapDiv);
-  overlay.appendChild(top);
+  overlay.appendChild(header);
   overlay.appendChild(chips);
-  overlay.appendChild(locateBtn);
+  overlay.appendChild(side);
   overlay.appendChild(status);
+  overlay.appendChild(discovered);
+  overlay.appendChild(avatarRow);
+  overlay.appendChild(nav);
   overlay.appendChild(sheet);
   document.body.appendChild(fab);
   document.body.appendChild(overlay);
 
+  headAvatar.addEventListener('click', closeMap);
+  profileBtn.addEventListener('click', closeMap);
+
   function setStatus(text) { status.textContent = text; }
+
+  function updateDiscovered() {
+    var total = Math.max(allPins.length, 1);
+    var seen = Object.keys(visited).length;
+    var pct = Math.min(100, discoveredBase + (seen / total) * (100 - discoveredBase));
+    discovered.textContent = '👣 ' + pct.toFixed(1).replace('.', ',') + ' % entdeckt';
+  }
 
   function showSheet(pin) {
     var cat = CATEGORIES[pin.kind] || CATEGORIES.post;
@@ -110,45 +222,116 @@
     sheetMeta.textContent = pin.meta || '';
     sheetText.textContent = pin.text || '';
     sheet.classList.add('dk-open');
+    if (pin.id) { visited[pin.id] = true; updateDiscovered(); }
   }
   function hideSheet() { sheet.classList.remove('dk-open'); }
-  sheetOpen.addEventListener('click', closeMap);
 
   /* ---------- Karte ---------- */
+  function setTiles() {
+    if (!map) return;
+    if (tileLayer) tileLayer.remove();
+    if (darkTiles) {
+      tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        subdomains: 'abcd',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende &copy; <a href="https://carto.com/attributions">CARTO</a>'
+      });
+      tileLayer.on('tileerror', function () {
+        if (darkTiles) { darkTiles = false; setTiles(); }
+      });
+    } else {
+      tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'
+      });
+    }
+    tileLayer.addTo(map);
+    tileLayer.bringToBack();
+  }
+
   function ensureMap() {
     if (map) return true;
     if (typeof L === 'undefined') {
       setStatus('Karte konnte nicht geladen werden. Bitte Internetverbindung prüfen.');
       return false;
     }
-    map = L.map(mapDiv, { zoomControl: false }).setView(CENTER, START_ZOOM);
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'
-    }).addTo(map);
+    map = L.map(mapDiv, { zoomControl: false, attributionControl: true })
+      .setView(CENTER, START_ZOOM);
+    setTiles();
+    heatGroup = L.layerGroup().addTo(map);
     layerGroup = L.layerGroup().addTo(map);
     map.on('click', hideSheet);
+    renderHeat();
     return true;
   }
 
-  function pinIcon(pin) {
-    var cat = CATEGORIES[pin.kind] || CATEGORIES.post;
-    return L.divIcon({
-      className: '',
-      html: '<div class="dk-pin dk-pin-' + pin.kind + '"><span>' + cat.icon + '</span></div>',
-      iconSize: [46, 46],
-      iconAnchor: [23, 42]
+  function renderHeat() {
+    if (!map || !heatGroup) return;
+    heatGroup.clearLayers();
+    if (!heatOn) return;
+    HEAT_SPOTS.forEach(function (spot) {
+      var size = Math.round(90 + spot.heat * 130);
+      var icon = L.divIcon({
+        className: '',
+        html: '<div class="dk-heat" style="width:' + size + 'px;height:' + size + 'px"></div>',
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2]
+      });
+      L.marker([spot.lat, spot.lng], { icon: icon, interactive: false }).addTo(heatGroup);
     });
+  }
+
+  function avatarHtml(pin) {
+    var cat = CATEGORIES[pin.kind] || CATEGORIES.post;
+    var face = pin.emoji || cat.icon;
+    var label = esc(pin.shortName || pin.title || cat.label) +
+      (pin.timeLabel ? ' · ' + esc(pin.timeLabel) : '');
+    return '<div class="dk-avatar-pin">' +
+      '<div class="dk-avatar-figure" style="background:' + cat.color + '">' +
+      '<span>' + esc(face) + '</span></div>' +
+      '<div class="dk-avatar-label">' + label + '</div></div>';
+  }
+
+  function groupHtml(pin) {
+    var faces = pin.faces || ['🧑', '👩', '🧔', '👱'];
+    var circles = faces.map(function (f, i) {
+      return '<div class="dk-group-face" style="left:' + (i * 26) + 'px;z-index:' + (10 - i) + '">' +
+        esc(f) + '</div>';
+    }).join('');
+    return '<div class="dk-group-pin"><div class="dk-group-circles">' + circles + '</div>' +
+      '<div class="dk-avatar-label">' + esc(pin.shortName || pin.title || 'Gruppe') +
+      (pin.timeLabel ? ' · ' + esc(pin.timeLabel) : '') + '</div></div>';
+  }
+
+  function pinIcon(pin) {
+    if (pin.kind === 'group') {
+      return L.divIcon({
+        className: '', html: groupHtml(pin),
+        iconSize: [150, 96], iconAnchor: [75, 92]
+      });
+    }
+    return L.divIcon({
+      className: '', html: avatarHtml(pin),
+      iconSize: [130, 96], iconAnchor: [65, 92]
+    });
+  }
+
+  function pinVisible(pin) {
+    if (activeView === 'memorys') return pin.kind !== 'friend';
+    if (activeView === 'trails') return pin.kind === 'friend' || pin.kind === 'group' || !!pin.example;
+    return true; // Meistbesucht zeigt alles, sortiert nach Heat
   }
 
   function renderPins() {
     if (!map || !layerGroup) return;
     layerGroup.clearLayers();
+    var pins = allPins.slice();
+    if (activeView === 'visited') {
+      pins.sort(function (a, b) { return (b.heat || 0) - (a.heat || 0); });
+    }
     var shown = 0;
-    allPins.forEach(function (pin) {
-      if (activeFilter !== 'all' && pin.kind !== activeFilter && !pin.example) return;
-      if (activeFilter !== 'all' && pin.example) return;
+    pins.forEach(function (pin) {
+      if (!pinVisible(pin)) return;
       var m = L.marker([pin.lat, pin.lng], { icon: pinIcon(pin) }).addTo(layerGroup);
       m.on('click', function () {
         map.panTo([pin.lat, pin.lng]);
@@ -157,7 +340,55 @@
       shown++;
     });
     if (meMarker) meMarker.addTo(layerGroup);
-    if (shown === 0) setStatus('Hier ist noch nichts eingetragen. Erstelle ein Event oder einen Beitrag in der App.');
+    renderAvatarRow();
+    updateDiscovered();
+    if (shown === 0) {
+      setStatus('Hier ist noch nichts eingetragen. Erstelle ein Event oder einen Beitrag in der App.');
+    }
+  }
+
+  function renderAvatarRow() {
+    avatarRow.innerHTML = '';
+    var searchBtn = el('button', 'dk-row-avatar dk-row-search', '🔍');
+    searchBtn.type = 'button';
+    searchBtn.setAttribute('aria-label', 'Suchen');
+    searchBtn.addEventListener('click', function () {
+      if (map) map.setView(CENTER, START_ZOOM);
+      setStatus('Landkreis Harz – tippe einen Pin an.');
+    });
+    avatarRow.appendChild(searchBtn);
+    allPins.forEach(function (pin) {
+      var cat = CATEGORIES[pin.kind] || CATEGORIES.post;
+      var b = el('button', 'dk-row-avatar', pin.emoji || cat.icon);
+      b.type = 'button';
+      b.title = pin.title || cat.label;
+      b.setAttribute('aria-label', pin.title || cat.label);
+      if (pin.kind === 'friend' || pin.kind === 'group') {
+        b.appendChild(el('span', 'dk-home-badge', '⌂'));
+      }
+      b.addEventListener('click', function () {
+        if (!map) return;
+        map.setView([pin.lat, pin.lng], Math.max(map.getZoom(), 13));
+        showSheet(pin);
+      });
+      avatarRow.appendChild(b);
+    });
+  }
+
+  function applyView() {
+    if (!map) return;
+    renderPins();
+    if (activeView === 'visited') {
+      var hottest = HEAT_SPOTS.slice().sort(function (a, b) { return b.heat - a.heat; })[0];
+      map.setView([hottest.lat, hottest.lng], 10);
+      setStatus('Meistbesucht: ' + hottest.name + ' leuchtet am stärksten.');
+    } else if (activeView === 'trails') {
+      map.setView(CENTER, 11);
+      setStatus('Fußspuren: Freunde und Gruppen in deiner Nähe.');
+    } else {
+      map.setView(CENTER, START_ZOOM);
+      setStatus('Memorys: Events und Beiträge im Landkreis Harz.');
+    }
   }
 
   function openMap() {
@@ -175,9 +406,9 @@
     hideSheet();
   }
   fab.addEventListener('click', openMap);
-  closeBtn.addEventListener('click', closeMap);
 
-  locateBtn.addEventListener('click', function () {
+  function locate() {
+    if (!ensureMap()) return;
     if (!navigator.geolocation) {
       setStatus('Standort wird auf diesem Gerät nicht unterstützt.');
       return;
@@ -187,15 +418,19 @@
       var latlng = [pos.coords.latitude, pos.coords.longitude];
       if (meMarker) meMarker.remove();
       meMarker = L.marker(latlng, {
-        icon: L.divIcon({ className: '', html: '<div class="dk-pin dk-pin-me"></div>', iconSize: [22, 22], iconAnchor: [11, 11] })
+        icon: L.divIcon({
+          className: '',
+          html: '<div class="dk-me"></div>',
+          iconSize: [24, 24], iconAnchor: [12, 12]
+        })
       });
       renderPins();
-      map.setView(latlng, Math.max(map.getZoom(), 15));
+      map.setView(latlng, Math.max(map.getZoom(), 14));
       setStatus('Du bist hier. 📍');
     }, function () {
       setStatus('Standort nicht verfügbar. Bitte Standort-Berechtigung erlauben.');
     }, { enableHighAccuracy: true, timeout: 10000 });
-  });
+  }
 
   /* ---------- Daten aus dem Backend ---------- */
   function backendConfig() {
@@ -235,6 +470,21 @@
     return (typeof n === 'number' && isFinite(n) && n !== 0) ? n : null;
   }
 
+  function timeAgo(v) {
+    if (!v) return '';
+    var d = new Date(v);
+    if (isNaN(d)) return '';
+    var diff = Date.now() - d.getTime();
+    if (diff < 0) {
+      return d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+    }
+    var mins = Math.floor(diff / 60000);
+    if (mins < 60) return Math.max(mins, 1) + ' Min.';
+    var hours = Math.floor(mins / 60);
+    if (hours < 24) return hours + ' Std.';
+    return Math.floor(hours / 24) + ' Tg.';
+  }
+
   function fmtDate(v) {
     if (!v) return '';
     var d = new Date(v);
@@ -246,13 +496,20 @@
     var lat = num(row.latitude != null ? row.latitude : row.lat);
     var lng = num(row.longitude != null ? row.longitude : (row.lng != null ? row.lng : row.lon));
     if (lat === null || lng === null) return null;
-    var meta = [fmtDate(row.starts_at || row.start_at || row.created_at), row.location || row.place || row.address || '']
+    var when = row.starts_at || row.start_at || row.created_at || row.updated_at;
+    var meta = [fmtDate(when), row.location || row.place || row.address || '']
       .filter(Boolean).join(' · ');
+    var title = row.title || row.name || row.display_name ||
+      (kind === 'event' ? 'Event' : kind === 'friend' ? 'Freund' : 'Beitrag');
     return {
+      id: kind + '-' + (row.id || title + '-' + lat + '-' + lng),
       kind: kind,
       lat: lat,
       lng: lng,
-      title: row.title || row.name || row.display_name || (kind === 'event' ? 'Event' : 'Beitrag'),
+      title: title,
+      shortName: String(title).slice(0, 18),
+      timeLabel: timeAgo(when),
+      heat: 0.5,
       categoryLabel: row.category || '',
       meta: meta,
       text: (row.description || row.body || row.text || '').slice(0, 220)
@@ -261,21 +518,38 @@
 
   function examplePins() {
     return [
-      { kind: 'example', example: true, lat: CENTER[0] + 0.0016, lng: CENTER[1] + 0.0012,
-        title: 'Dorffest am Schützenplatz', categoryLabel: 'Event', meta: 'Beispiel · Dankerode',
-        text: 'So sieht ein Event-Pin aus. Echte Events erscheinen hier automatisch, sobald sie einen Standort haben.' },
-      { kind: 'example', example: true, lat: CENTER[0] - 0.0013, lng: CENTER[1] + 0.0026,
-        title: 'Suche & Biete: Brennholz', categoryLabel: 'Beitrag', meta: 'Beispiel · Dankerode',
-        text: 'So sieht ein Beitrags-Pin aus.' },
-      { kind: 'example', example: true, lat: CENTER[0] + 0.0004, lng: CENTER[1] - 0.0030,
-        title: 'Nachbar in der Nähe', categoryLabel: 'Freund', meta: 'Beispiel · nur mit Freigabe',
-        text: 'Freund-Standorte erscheinen nur, wenn sie freigegeben sind und du angemeldet bist.' }
+      { id: 'demo-lena', kind: 'friend', example: true, emoji: '👩',
+        lat: 51.6506, lng: 11.1419, title: 'Lena (Beispiel)', shortName: 'Lena',
+        timeLabel: '2 Std.', heat: 0.6, categoryLabel: 'Freund',
+        meta: 'Beispiel · Harzgerode',
+        text: 'So sieht ein Freund-Pin aus. Echte Standorte erscheinen nur mit Freigabe und Anmeldung.' },
+      { id: 'demo-jonas', kind: 'friend', example: true, emoji: '🧔',
+        lat: 51.7892, lng: 11.1470, title: 'Jonas (Beispiel)', shortName: 'Jonas',
+        timeLabel: '5 Std.', heat: 0.7, categoryLabel: 'Freund',
+        meta: 'Beispiel · Quedlinburg',
+        text: 'Avatar-Pin mit Namensschild und Zeitangabe, wie auf der Snap Map.' },
+      { id: 'demo-gruppe', kind: 'group', example: true,
+        faces: ['🧑', '👩', '🧔', '👱'],
+        lat: CENTER[0], lng: CENTER[1], title: 'Dorfrunde (Beispiel)', shortName: 'Dorfrunde',
+        timeLabel: 'jetzt', heat: 1.0, categoryLabel: 'Gruppe',
+        meta: 'Beispiel · Dankerode',
+        text: 'Gruppen-Pin mit überlappenden Avatar-Kreisen am Dorfmittelpunkt.' },
+      { id: 'demo-event', kind: 'event', example: true, emoji: '🎉',
+        lat: 51.8323, lng: 10.7852, title: 'Stadtfest (Beispiel)', shortName: 'Stadtfest',
+        timeLabel: 'Sa 18 Uhr', heat: 0.9, categoryLabel: 'Event',
+        meta: 'Beispiel · Wernigerode',
+        text: 'Echte Events erscheinen hier automatisch, sobald sie einen Standort haben.' },
+      { id: 'demo-beitrag', kind: 'post', example: true, emoji: '📌',
+        lat: 51.8953, lng: 11.0462, title: 'Suche & Biete (Beispiel)', shortName: 'Suche & Biete',
+        timeLabel: '1 Tg.', heat: 0.5, categoryLabel: 'Beitrag',
+        meta: 'Beispiel · Halberstadt',
+        text: 'So sieht ein Beitrags-Pin als Memory auf der Karte aus.' }
     ];
   }
 
   function loadData() {
     dataLoaded = true;
-    setStatus('Events und Beiträge werden geladen …');
+    setStatus('Memorys werden geladen …');
     backendConfig().then(function (cfg) {
       var token = authToken();
       var jobs = [rest(cfg, 'events', token), rest(cfg, 'posts', token)];
@@ -287,19 +561,19 @@
       (results[1] || []).forEach(function (r) { var p = toPin(r, 'post'); if (p) pins.push(p); });
       (results[2] || []).forEach(function (r) {
         var p = toPin(r, 'friend');
-        if (p) { p.title = r.display_name || r.name || 'Freund'; pins.push(p); }
+        if (p) { p.emoji = '🧑'; pins.push(p); }
       });
       if (pins.length === 0) {
         allPins = examplePins();
-        setStatus('Noch keine Standorte im Backend – Beispiel-Pins zeigen das Design.');
+        setStatus('Noch keine Standorte im Backend – Beispiel-Avatare zeigen das Snap-Map-Design.');
       } else {
         allPins = pins;
-        setStatus(pins.length + (pins.length === 1 ? ' Pin' : ' Pins') + ' in deiner Heimat. Tippe einen Pin an.');
+        setStatus(pins.length + (pins.length === 1 ? ' Pin' : ' Pins') + ' im Landkreis Harz. Tippe einen Avatar an.');
       }
       renderPins();
     }).catch(function () {
       allPins = examplePins();
-      setStatus('Backend nicht erreichbar – Beispiel-Pins zeigen das Design.');
+      setStatus('Backend nicht erreichbar – Beispiel-Avatare zeigen das Snap-Map-Design.');
       renderPins();
     });
   }
