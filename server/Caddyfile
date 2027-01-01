@@ -1,0 +1,24 @@
+# HTTPS fuer das Dankerode-Backend.
+# DOMAIN kommt aus der .env (docker-compose.yml, Profil "https").
+# Caddy holt das Let's-Encrypt-Zertifikat automatisch, sobald der
+# DNS-A-Record der Domain auf diesen Server zeigt und Port 80/443 offen sind.
+
+{$DOMAIN} {
+	encode gzip
+
+	# Medien-Uploads der App sind bis 5 MB, etwas Luft lassen.
+	request_body {
+		max_size 60MB
+	}
+
+	reverse_proxy kong:8000
+}
+
+# Optional: Studio unter eigener Subdomain, zusaetzlich zur Basic Auth
+# in Kong. Dafuer die Zeilen unten einkommentieren, DNS-Record anlegen
+# und das Studio-Profil starten. Besser: Studio gar nicht oeffentlich
+# betreiben, sondern nur per SSH-Tunnel nutzen (siehe README).
+#
+# studio.{$DOMAIN} {
+# 	reverse_proxy kong:8000
+# }
