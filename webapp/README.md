@@ -2,16 +2,33 @@
 
 Eigenständige Android-App, die direkt diese WebApp in einer WebView lädt:
 
-https://heimatnetz-regional.astralwesennummer3.chatgpt.site
+https://heimatnetz-regional.astralwesennummer3.chatgpt.site/#/profil
 
 - Paket: `de.dankerode.webapp`
 - App-Name: „Dankerode WebApp“
-- Version: 1.0 (versionCode 1), minSdk 24, targetSdk/compileSdk 34
+- Version: 1.1 (versionCode 2), minSdk 24, targetSdk/compileSdk 34
 - JavaScript und DOM-Storage sind aktiv, normaler mobiler Chrome-User-Agent
-- Zurück-Taste navigiert in der WebView zurück
+- Zurück-Taste schließt erst die Karte, dann navigiert sie in der WebView zurück
 - Externe Links (z. B. `mailto:`, `tel:`) werden an andere Apps übergeben
 - Bei Ladefehlern erscheint ein deutscher Hinweistext mit „Neu laden“-Button
-- Es sind keine lokalen Web-Assets nötig, die Seite kommt aus dem Netz
+
+## Karten-Design (Build 2)
+
+Wie Snap Map / Google Maps, ohne Forum-Gefühl: Nach dem Laden injiziert die
+App ein lokales Karten-Skript aus den Assets (`app/src/main/assets/map.js`
+und `map.css`, Leaflet per CDN, OpenStreetMap-Tiles mit Attribution):
+
+- Schwebender Button „🗺️ Karte“ unten rechts öffnet die Vollbild-Karte
+- Such-Pille „📍 Dankerode entdecken“, Filter-Chips Alles / 🎉 Events /
+  📌 Beiträge / 👤 Freunde
+- Runde Tropfen-Pins, Bottom-Sheet beim Antippen eines Pins
+- „Mein Standort“-Button mit Geolocation (Berechtigungen INTERNET,
+  ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+- Kartenmittelpunkt Dankerode (51.5914, 11.1383), Zoom 14
+- Solange keine echten Standort-Daten angebunden sind, zeigen klar als
+  „Beispiel“ markierte Pins das Design
+- Die Injektion läuft bei jedem Seitenladen und jeder SPA-Navigation,
+  fügt sich aber nie doppelt ein
 
 ## Bauen
 

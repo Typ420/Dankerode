@@ -1,0 +1,85 @@
+/* Dankerode Karten-Design (Build 6) – Snap-Map-/Google-Maps-Gefühl, kein Forum */
+#dk-map-fab{
+  position:fixed;right:16px;bottom:92px;z-index:9998;
+  display:flex;align-items:center;gap:8px;
+  background:#173f30;color:#eafff3;border:2px solid #57d9a3;
+  border-radius:999px;padding:12px 18px;font:700 15px system-ui,sans-serif;
+  box-shadow:0 10px 28px rgba(0,0,0,.45);cursor:pointer;
+}
+#dk-map-fab:active{transform:scale(.96)}
+#dk-map-overlay{
+  position:fixed;inset:0;z-index:9999;display:none;background:#0d2b20;
+  font-family:system-ui,sans-serif;
+}
+#dk-map-overlay.dk-open{display:block}
+#dk-map{position:absolute;inset:0;background:#dcead9}
+#dk-map .leaflet-tile{filter:saturate(1.05)}
+.dk-map-top{
+  position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;right:12px;
+  z-index:1000;display:flex;gap:10px;align-items:center;pointer-events:none;
+}
+.dk-map-search{
+  flex:1;pointer-events:auto;background:rgba(255,255,255,.96);color:#173f30;
+  border-radius:999px;padding:13px 18px;font-weight:700;font-size:15px;
+  box-shadow:0 8px 24px rgba(0,0,0,.30);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.dk-map-search small{display:block;font-weight:500;color:#5b7267;font-size:12px}
+.dk-map-close{
+  pointer-events:auto;width:48px;height:48px;border-radius:50%;border:0;flex:0 0 auto;
+  background:#173f30;color:#fff;font-size:22px;line-height:1;cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.dk-map-chips{
+  position:absolute;top:calc(env(safe-area-inset-top,0px) + 84px);left:12px;right:12px;
+  z-index:1000;display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;
+}
+.dk-map-chips::-webkit-scrollbar{display:none}
+.dk-chip{
+  flex:0 0 auto;border:0;border-radius:999px;padding:9px 15px;cursor:pointer;
+  background:rgba(255,255,255,.94);color:#173f30;font:700 13px system-ui,sans-serif;
+  box-shadow:0 5px 16px rgba(0,0,0,.25);
+}
+.dk-chip.dk-active{background:#1f7a55;color:#fff}
+.dk-map-locate{
+  position:absolute;right:14px;bottom:118px;z-index:1000;width:54px;height:54px;
+  border-radius:50%;border:0;background:#fff;color:#173f30;font-size:24px;cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.dk-map-status{
+  position:absolute;left:12px;bottom:118px;z-index:1000;max-width:62%;
+  background:rgba(23,63,48,.92);color:#eafff3;border-radius:16px;padding:9px 13px;
+  font-size:12.5px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.30);
+}
+.dk-pin{
+  width:46px;height:46px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);
+  display:flex;align-items:center;justify-content:center;
+  border:3px solid #fff;box-shadow:0 8px 20px rgba(0,0,0,.40);
+}
+.dk-pin span{transform:rotate(45deg);font-size:21px;line-height:1}
+.dk-pin-event{background:#1f7a55}
+.dk-pin-post{background:#2f9e6e}
+.dk-pin-friend{background:#ffb020}
+.dk-pin-example{background:#7a8b82}
+.dk-pin-me{background:#2477ff;width:22px;height:22px;border-radius:50%;transform:none;border-width:4px}
+.dk-sheet{
+  position:absolute;left:0;right:0;bottom:0;z-index:1001;display:none;
+  background:#fff;color:#173f30;border-radius:26px 26px 0 0;
+  padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 20px);
+  box-shadow:0 -14px 40px rgba(0,0,0,.35);
+}
+.dk-sheet.dk-open{display:block;animation:dk-up .22s ease-out}
+@keyframes dk-up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.dk-sheet-handle{width:44px;height:5px;border-radius:99px;background:#c9d8cf;margin:2px auto 14px}
+.dk-sheet-cat{
+  display:inline-block;background:#e2f5ea;color:#17603f;border-radius:999px;
+  padding:5px 11px;font-size:12px;font-weight:800;letter-spacing:.02em;
+}
+.dk-sheet h2{margin:10px 0 6px;font-size:22px;line-height:1.2}
+.dk-sheet p{margin:4px 0;color:#52685d;font-size:14.5px;line-height:1.45}
+.dk-sheet-open{
+  width:100%;margin-top:16px;border:0;border-radius:16px;padding:15px;cursor:pointer;
+  background:#1f7a55;color:#fff;font:800 16px system-ui,sans-serif;
+}
+.dk-sheet-open:active{background:#17603f}
+#dk-map .leaflet-control-attribution{font-size:9.5px;background:rgba(255,255,255,.75)}
+#dk-map .leaflet-control-zoom{border:0;box-shadow:0 6px 18px rgba(0,0,0,.3);border-radius:14px;overflow:hidden}
